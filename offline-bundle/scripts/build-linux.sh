@@ -120,9 +120,19 @@ PATTERNS="$(grep -v '^[[:space:]]*#' "$EXCLUDE_FILE" | grep -v '^[[:space:]]*$')
 LIST="$(mktemp)"
 (cd "$DIST" && find . \( -type f -o -type l \) | sed 's|^\./||' | grep -viE -f <(printf '%s\n' "$PATTERNS") || true) > "$LIST"
 PREFIX="ares-$APP_VERSION"
-tar czf "$TARBALL" -C "$DIST" --transform "s|^|$PREFIX/|" -T "$LIST"
+# flags=r: 항목 이름에만 접두어를 붙인다. 기본값(rsh)은 심볼릭 링크의 대상 경로까지 바꿔서
+# runtime/bin/python3 -> python3.11, hf_cache의 snapshots -> blobs 같은 링크가 전부 깨졌다.
+tar czf "$TARBALL" -C "$DIST" --transform "flags=r;s|^|$PREFIX/|" -T "$LIST"
 INCLUDED="$(wc -l < "$LIST")"
 rm -f "$LIST"
+# 링크 대상에 접두어가 들어갔으면(깨진 링크) 실패시킨다.
+BROKEN="$(tar tvzf "$TARBALL" | grep ' -> ' | grep -F -- "-> $PREFIX/" || true)"
+if [ -n "$BROKEN" ]; then
+  rm -f "$TARBALL"
+  echo "아카이브의 심볼릭 링크 대상이 잘못 바뀌었습니다:" >&2
+  echo "$BROKEN" | head -5 >&2
+  exit 1
+fi
 # 완성된 아카이브를 다시 검사해 민감 경로가 하나라도 있으면 지우고 실패시킨다.
 BAD="$(tar tzf "$TARBALL" | sed "s|^$PREFIX/||" | grep -iE -f <(printf '%s\n' "$PATTERNS") || true)"
 if [ -n "$BAD" ]; then
