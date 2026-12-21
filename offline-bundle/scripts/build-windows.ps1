@@ -177,78 +177,26 @@ if (Test-Path (Join-Path $Root "datasets")) {
 }
 Copy-Item -Force (Join-Path $Root "scripts\start-windows.ps1") (Join-Path $Dist "start.ps1")
 Copy-Item -Force (Join-Path $Root "scripts\stop-windows.ps1") (Join-Path $Dist "stop.ps1")
+# start.cmd/stop.cmd: 더블클릭이나 cmd에서 바로 실행(실행 정책을 이 프로세스에만 Bypass로 적용).
+Copy-Item -Force (Join-Path $Root "scripts\start-windows.cmd") (Join-Path $Dist "start.cmd")
+Copy-Item -Force (Join-Path $Root "scripts\stop-windows.cmd") (Join-Path $Dist "stop.cmd")
 # 사용자 안내문(예: "시작시 보안오류 발생할 경우.txt")과 버전/변경 기록을 번들 루트에 같이 넣는다.
 Get-ChildItem -Path $Root -Filter "*.txt" -File | Where-Object { $_.Name -ne "build.log" } | ForEach-Object {
   Copy-Item -Force $_.FullName (Join-Path $Dist $_.Name)
 }
 Copy-Item -Force $VersionFile (Join-Path $Dist "VERSION")
-foreach ($doc in @("CHANGELOG.md", "README.md")) {
+# LICENSE/NOTICE: Apache-2.0 재배포 조건(라이선스 사본과 NOTICE 포함).
+foreach ($doc in @("CHANGELOG.md", "README.md", "LICENSE", "NOTICE")) {
   $docPath = Join-Path $RepoRoot $doc
   if (Test-Path $docPath) { Copy-Item -Force $docPath (Join-Path $Dist $doc) }
 }
 
-# BUNDLE_INFO.txt: 이 번들에 실제로 들어간 구성 요소 버전(문의 대응·재현용). 제어판 /api/version이 읽는다.
-# THIRD_PARTY_LICENSES.txt: 번들에 포함된 Python 패키지/Node.js 모듈의 라이선스 목록(재배포 고지).
+# BUNDLE_INFO.txt(구성 요소 버전)와 THIRD_PARTY_LICENSES.txt(재배포 고지)는 Linux 빌드와 같은 bundle_info.py로 만든다.
 $env:PYTHONPATH = $SitePackages
-$infoSnippet = @"
-import importlib.metadata as m, json, os, platform, sys, datetime
-dist_dir, app_version, node_version, commit = sys.argv[1:5]
-def ver(n):
-    try: return m.version(n)
-    except Exception: return 'unknown'
-lines = [
-  'bundle_version=' + app_version,
-  'aiperf=' + ver('aiperf'),
-  'mlflow=' + ver('mlflow'),
-  'python=' + platform.python_version(),
-  'node=' + node_version,
-  'platform=windows-x64',
-  'git_commit=' + commit,
-  'built_at=' + datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-]
-open(os.path.join(dist_dir, 'BUNDLE_INFO.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
-
-def lic(d):
-    md = d.metadata
-    expr = md.get('License-Expression')
-    if expr: return expr
-    cls = [c.split('::')[-1].strip() for c in (md.get_all('Classifier') or []) if c.startswith('License ::')]
-    if cls: return '; '.join(cls)
-    raw = (md.get('License') or '').strip().splitlines()
-    return raw[0][:80] if raw else 'UNKNOWN'
-rows = sorted({(d.metadata['Name'], d.version, lic(d)) for d in m.distributions()}, key=lambda r: r[0].lower())
-out = ['Ares for aiperf offline bundle v' + app_version + ' - third-party components', '',
-       'Each component is distributed under its own license; full license texts are in the',
-       'package folders under runtime/Lib/site-packages (*.dist-info) and control-panel/node_modules.', '',
-       '[Runtimes]',
-       'Python ' + platform.python_version() + '  (PSF-2.0)  https://www.python.org',
-       'Node.js ' + node_version + '  (MIT)  https://nodejs.org', '',
-       '[Python packages]']
-out += ['%s %s  (%s)' % r for r in rows]
-out += ['', '[Node.js modules (control-panel/node_modules)]']
-nm = os.path.join(dist_dir, 'control-panel', 'node_modules')
-pkgs = []
-def is_package_dir(root):
-    parent = os.path.dirname(root)
-    if os.path.basename(parent) == 'node_modules':
-        return True
-    return os.path.basename(parent).startswith('@') and os.path.basename(os.path.dirname(parent)) == 'node_modules'
-for root, dirs, files in os.walk(nm):
-    if 'package.json' in files and is_package_dir(root):
-        try:
-            pj = json.load(open(os.path.join(root, 'package.json'), encoding='utf-8'))
-            pkgs.append((pj.get('name', os.path.basename(root)), pj.get('version', '?'), pj.get('license') if isinstance(pj.get('license'), str) else 'see package'))
-        except Exception:
-            pass
-out += ['%s %s  (%s)' % p for p in sorted(set(pkgs))]
-out += ['', '[Bundled web assets]', 'xterm.js (MIT)  control-panel/public/vendor/xterm']
-open(os.path.join(dist_dir, 'THIRD_PARTY_LICENSES.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
-print('BUNDLE_INFO.txt / THIRD_PARTY_LICENSES.txt written:', len(rows), 'python packages,', len(set(pkgs)), 'node modules')
-"@
 $gitCommit = "unknown"
 try { $gitCommit = (& git -C $RepoRoot rev-parse --short HEAD 2>$null) } catch {}
 if ([string]::IsNullOrEmpty($gitCommit)) { $gitCommit = "unknown" }
-Invoke-Native (Join-Path $RuntimeDir "python.exe") @("-c", $infoSnippet, $Dist, $AppVersion, $nodeVersion, $gitCommit)
+Invoke-Native (Join-Path $RuntimeDir "python.exe") @((Join-Path $ScriptDir "bundle_info.py"), $Dist, $AppVersion, $nodeVersion, $gitCommit, "windows-x64", "runtime/Lib/site-packages")
 
 # 번들 aiperf CLI가 UI 옵션 스키마/requirements-lock과 맞는지 확인 - 어긋나면 배포본을 만들지 않는다.
 Invoke-Native (Join-Path $Dist "node\node.exe") @((Join-Path $Dist "control-panel\tools\check-cli-schema.js"), (Join-Path $RuntimeDir "python.exe"))

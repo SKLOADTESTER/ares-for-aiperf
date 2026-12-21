@@ -46,7 +46,7 @@ cleanup() {
   kill "$MLFLOW_PID" 2>/dev/null || true
   kill "$PANEL_PID" 2>/dev/null || true
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT INT TERM HUP
 
 sleep 3
 

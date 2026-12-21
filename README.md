@@ -1,12 +1,12 @@
 # Ares for aiperf
 
-**Ares**는 [aiperf](https://github.com/ai-dynamo/aiperf)(LLM 추론 서버 벤치마크 CLI)를 웹 화면에서 쓰게 해 주는 제어판과, 인터넷이 없는 Windows 환경용 오프라인 번들 빌드 스크립트입니다.
+**Ares**는 [aiperf](https://github.com/ai-dynamo/aiperf)(LLM 추론 서버 벤치마크 CLI)를 웹 화면에서 쓰게 해 주는 제어판과, 인터넷이 없는 Windows·Linux 환경용 오프라인 번들 빌드 스크립트입니다.
 
 > **원본 프로젝트**: 벤치마크 엔진인 aiperf는 [ai-dynamo/aiperf](https://github.com/ai-dynamo/aiperf)에서 개발하는 오픈소스 프로젝트이고, Apache License 2.0으로 배포됩니다. Ares는 aiperf의 포크나 공식 배포판이 아닙니다. aiperf 위에서 동작하는 별도 제어판이며, 이름에 들어간 aiperf는 함께 쓰는 엔진을 가리킵니다. aiperf 소스는 포함하지 않고, 빌드할 때 PyPI의 공식 패키지를 설치해 씁니다. 자세한 내용은 아래 [원본 및 라이선스](#원본-및-라이선스)를 보세요.
 
 LLM 벤치마크에 익숙하지 않은 엔지니어도 설정 → 실행 → 결과 분석까지 할 수 있게 만드는 것이 목표입니다.
 
-**현재 버전**: v1.1.0 ([변경 기록](CHANGELOG.md)) · **지원 aiperf**: **0.14.0** (MLflow 3.18.0, Python 3.11). 옵션 화면은 aiperf 0.14.0의 `aiperf profile --help`로 만든 스키마(옵션 281개)를 씁니다.
+**현재 버전**: v1.3.0 ([변경 기록](CHANGELOG.md)) · **지원 aiperf**: **0.14.0** (MLflow 3.18.0, Python 3.11). 옵션 화면은 aiperf 0.14.0의 `aiperf profile --help`로 만든 스키마(옵션 281개)를 씁니다.
 
 ## 주요 기능
 
@@ -31,11 +31,14 @@ docker/               개발용 docker compose (Ollama + MLflow + aiperf)
 docs/design/          UI 디자인 핸드오프 (목업 HTML, 스크린샷, 설계 문서)
 ```
 
-## 오프라인 번들 만들기 (인터넷 되는 Windows PC)
+## 오프라인 번들 만들기
+
+### Windows 번들 (인터넷 되는 Windows PC)
 
 ```powershell
 cd offline-bundle\scripts
 powershell -ExecutionPolicy Bypass -File build-windows.ps1
+# 기존 dist를 건드리지 않고 다른 폴더에 빌드: -OutDir D:\build\dist  (ZIP은 그 상위 폴더에 생성)
 ```
 
 `offline-bundle/dist/`에 다음 항목이 모입니다.
@@ -45,19 +48,48 @@ powershell -ExecutionPolicy Bypass -File build-windows.ps1
 - 토크나이저 캐시
 - 제어판
 
-빌드가 끝나면 이를 압축한 `ares-offline-bundle-windows-v<버전>.zip`이 생성됩니다. 번들 안의 `BUNDLE_INFO.txt`에 포함된 aiperf, MLflow, Python, Node.js 버전과 빌드 커밋이, `THIRD_PARTY_LICENSES.txt`에 포함된 패키지의 라이선스 목록이 기록됩니다. 제어판 코드만 바뀌었을 때는 `sync-control-panel.ps1`로 빠르게 갱신할 수 있습니다.
+빌드가 끝나면 이를 압축한 `ares-offline-bundle-windows-v<버전>.zip`이 생성됩니다. 빌드는 번들 aiperf의 버전과 옵션 목록이 제어판 스키마와 같은지 검사하고, 압축한 뒤 운영 설정·인증 정보·결과·로그가 들어가지 않았는지 다시 검사합니다. 번들 안의 `BUNDLE_INFO.txt`에 포함된 aiperf, MLflow, Python, Node.js 버전과 빌드 커밋이, `THIRD_PARTY_LICENSES.txt`에 포함된 패키지의 라이선스 목록이 기록됩니다. 제어판 코드만 바뀌었을 때는 `sync-control-panel.ps1`로 빠르게 갱신할 수 있습니다.
+
+### Linux 번들 (x86_64)
+
+인터넷이 되는 Linux PC에서 실행합니다. `curl`, `tar`, `xz`, `git`이 필요합니다.
+
+```bash
+OUT_DIR=/tmp/ares/dist bash offline-bundle/scripts/build-linux.sh
+# 결과: /tmp/ares/ares-offline-bundle-linux-x64-v<버전>.tar.gz (+ .sha256)
+```
+
+Docker가 있으면 Windows PC에서도 Linux 번들을 만들 수 있습니다. 저장소 커밋을 컨테이너 안에서 clone해 빌드하므로 Windows 줄바꿈이 섞이지 않습니다.
+
+```bash
+docker run --rm -v "<저장소 경로>:/src:ro" -v "<출력 폴더>:/out" debian:bookworm-slim bash -c \
+  "apt-get update -qq && apt-get install -y -qq curl xz-utils git ca-certificates >/dev/null && \
+   git clone -q /src /tmp/repo && OUT_DIR=/out/dist bash /tmp/repo/offline-bundle/scripts/build-linux.sh"
+```
+
+Linux 번들은 glibc 2.28 이상(Ubuntu 20.04, Debian 10, RHEL/Rocky 8 이상)에서 동작합니다.
 
 ## 실행 (오프라인 PC)
 
+**Windows**
+
 1. zip 압축을 풉니다.
-2. 압축을 푼 폴더에서 아래 명령을 실행합니다.
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File start.ps1
-   ```
-3. 브라우저에서 제어판 http://localhost:4500 에 접속합니다. MLflow는 http://localhost:5000 입니다.
+2. 압축을 푼 폴더의 `start.cmd`를 더블클릭합니다. 명령 프롬프트(cmd)나 PowerShell에서 `start.cmd`를 실행해도 됩니다. PowerShell 실행 정책은 이 실행에만 적용되므로 PC 설정을 바꾸지 않습니다.
+   PowerShell에서 직접 실행하려면 `powershell -ExecutionPolicy Bypass -File start.ps1`을 씁니다.
+3. 끝낼 때는 실행 창에서 Ctrl+C를 누릅니다. 창을 그냥 닫아 프로세스가 남았으면 `stop.cmd`를 실행합니다.
+
+**Linux**
+
+1. `tar xzf ares-offline-bundle-linux-x64-v<버전>.tar.gz`로 압축을 풉니다. `ares-<버전>/` 폴더가 생깁니다.
+2. `cd ares-<버전> && ./start.sh`로 실행합니다. Python이나 Node.js를 따로 설치할 필요가 없습니다.
+3. 끝낼 때는 Ctrl+C를 누릅니다. 프로세스가 남았으면 `./stop.sh`를 실행합니다.
+
+**공통**
+
+1. 브라우저에서 제어판 http://localhost:4500 에 접속합니다. MLflow는 http://localhost:5000 입니다.
    제어판과 MLflow는 기본으로 이 PC에서만 접속됩니다. 다른 PC에서 쓰려면 `CONTROL_PANEL_HOST=0.0.0.0`(필요하면 `MLFLOW_HOST=0.0.0.0`)으로 실행하고, 실행 화면에 나오는 접속 토큰 주소로 들어갑니다. 토큰은 `CONTROL_PANEL_TOKEN`(관리자)과 `CONTROL_PANEL_VIEW_TOKEN`(조회 전용)으로 정할 수 있습니다.
 
-보안 오류로 실행되지 않으면 번들 폴더에서 `Get-ChildItem -Recurse | Unblock-File`을 실행한 뒤 다시 시도하세요.
+Windows에서 `start.cmd`로도 보안 오류가 나면 PowerShell에서 번들 폴더로 이동해 `Get-ChildItem -Recurse | Unblock-File`을 실행한 뒤 다시 시도하세요.
 
 ## 버전 관리
 
@@ -69,8 +101,8 @@ powershell -ExecutionPolicy Bypass -File build-windows.ps1
 - **릴리스 절차**
   1. `VERSION`과 `control-panel/package.json`의 버전을 올리고, `CHANGELOG.md`에 변경 내용과 포함 구성 요소 버전을 적습니다.
   2. main에 합친 뒤 `git tag -a v<버전> -m "v<버전>"`으로 태그를 만들고 push합니다.
-  3. 인터넷이 되는 Windows PC에서 `build-windows.ps1`로 번들을 빌드합니다.
-  4. GitHub Releases에 같은 태그로 릴리스를 만들고, `ares-offline-bundle-windows-v<버전>.zip`과 그 SHA-256 체크섬 파일을 첨부합니다.
+  3. `build-windows.ps1`과 `build-linux.sh`로 번들을 빌드합니다.
+  4. GitHub Releases에 같은 태그로 릴리스를 만들고, `ares-offline-bundle-windows-v<버전>.zip`, `ares-offline-bundle-linux-x64-v<버전>.tar.gz`와 각각의 SHA-256 체크섬 파일을 첨부합니다.
 
 ## aiperf 버전을 올릴 때
 

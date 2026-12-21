@@ -27,6 +27,9 @@ robocopy $controlPanelSrc $controlPanelDist /MIR /XF "runtime-settings.json" "sc
 if ($LASTEXITCODE -ge 8) { throw "control-panel 동기화 실패 (robocopy 종료 코드 $LASTEXITCODE)" }
 Copy-Item -Force (Join-Path $Root "scripts\start-windows.ps1") (Join-Path $Dist "start.ps1")
 Copy-Item -Force (Join-Path $Root "scripts\stop-windows.ps1") (Join-Path $Dist "stop.ps1")
+Copy-Item -Force (Join-Path $Root "scripts\start-windows.cmd") (Join-Path $Dist "start.cmd")
+Copy-Item -Force (Join-Path $Root "scripts\stop-windows.cmd") (Join-Path $Dist "stop.cmd")
+foreach ($doc in @("LICENSE", "NOTICE")) { $p = Join-Path (Split-Path -Parent $Root) $doc; if (Test-Path $p) { Copy-Item -Force $p (Join-Path $Dist $doc) } }
 # 버전 기준은 저장소 루트 VERSION 파일 - 코드만 갱신해도 번들 안 VERSION과 zip 이름을 맞춘다.
 # (BUNDLE_INFO.txt의 aiperf/mlflow 버전은 runtime을 다시 만들 때만 바뀌므로 build-windows.ps1이 쓴다.)
 $VersionFile = Join-Path (Split-Path -Parent $Root) "VERSION"

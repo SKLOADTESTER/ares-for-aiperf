@@ -2,6 +2,22 @@
 
 이 프로젝트는 [유의적 버전(SemVer)](https://semver.org/lang/ko/)을 따릅니다. 버전은 제어판과 오프라인 번들의 버전이며, 함께 들어가는 aiperf의 버전과는 별개입니다. 각 릴리스에 포함된 aiperf 버전은 아래에 적습니다.
 
+## [1.3.0] - 2026-12-21
+
+포함 구성 요소: aiperf 0.14.0, MLflow 3.18.0, Python 3.11.9, Node.js 20.18.1
+
+### 추가
+- Linux(x86_64) 오프라인 번들을 배포합니다(`ares-offline-bundle-linux-x64-v<버전>.tar.gz`). 압축을 풀고 `./start.sh`로 실행하며, Python과 Node.js를 따로 설치할 필요가 없습니다. 남은 프로세스는 `./stop.sh`로 정리합니다.
+- Windows 번들에 `start.cmd`와 `stop.cmd`를 넣었습니다. 더블클릭하거나 명령 프롬프트(cmd)에서 바로 실행됩니다. PowerShell 실행 정책은 이 실행에만 적용되므로 PC 설정을 바꾸지 않습니다.
+- Docker로 어느 OS에서든 Linux 번들을 빌드하는 방법을 README에 적었습니다.
+
+### 수정
+- Linux 번들의 토크나이저 캐시가 aiperf가 찾는 위치(`HF_HOME/hub`)와 다른 곳에 받아져 오프라인에서 쓸 수 없던 문제를 고쳤습니다. Windows 빌드와 같은 방식으로 받고, 같은 토크나이저 14개를 넣습니다.
+- Linux 번들에 실행 화면 대시보드(PTY)용 모듈, 버전 정보(`VERSION`, `BUNDLE_INFO.txt`), 라이선스 목록(`THIRD_PARTY_LICENSES.txt`), 문서가 빠져 있던 문제를 고쳤습니다.
+- 번들에 저장소의 `LICENSE`와 `NOTICE`를 넣습니다(Apache-2.0 재배포 조건). 이전 번들에는 빠져 있었습니다.
+- Linux `build-linux.sh`가 기존 `offline-bundle/dist`를 지우지 않도록 `OUT_DIR`로 출력 폴더를 지정할 수 있습니다.
+- `control-panel/package.json`의 버전을 `VERSION`과 맞췄습니다.
+
 ## [1.2.0] - 2026-12-08
 
 포함 구성 요소: aiperf 0.14.0, MLflow 3.18.0, Python 3.11.9, Node.js 20.18.1
