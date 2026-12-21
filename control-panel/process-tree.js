@@ -4,6 +4,7 @@
 // 워커가 살아남아 대상 서버에 부하를 계속 보낼 수 있다 - "중단"을 눌렀는데 실제로는 안 멈춘 상태.
 // 그래서 종료 전에 프로세스 트리(자손 PID 목록)를 먼저 찍어 두고, 트리 전체를 종료한 뒤 그 PID들이
 // 하나라도 살아 있는지 확인해 결과로 돌려준다.
+const fs = require("fs");
 const { execFile } = require("child_process");
 
 function run(cmd, args, timeoutMs = 10000) {
@@ -23,6 +24,20 @@ async function processTable() {
     for (const line of out.split(/\r?\n/)) {
       const m = /^(\d+)\s+(\d+)/.exec(line.trim());
       if (m) table.set(Number(m[1]), Number(m[2]));
+    }
+  } else if (fs.existsSync("/proc/self/stat")) {
+    // Linux: /proc에서 직접 읽는다. 최소 설치(컨테이너, 서버용 배포판)에는 ps(procps)가 없을 수 있는데,
+    // 그러면 자손을 못 찾아 최상위 프로세스만 죽고 aiperf 워커가 남는다.
+    // stat 형식: "pid (comm) state ppid ..." - comm에 공백/괄호가 들어갈 수 있어 마지막 ')' 뒤를 읽는다.
+    let entries = [];
+    try { entries = await fs.promises.readdir("/proc"); } catch {}
+    for (const name of entries) {
+      if (!/^\d+$/.test(name)) continue;
+      let stat;
+      try { stat = await fs.promises.readFile(`/proc/${name}/stat`, "utf8"); } catch { continue; }
+      const rest = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+      const ppid = Number(rest[1]);
+      if (Number.isFinite(ppid)) table.set(Number(name), ppid);
     }
   } else {
     const out = await run("ps", ["-A", "-o", "pid=,ppid="]);
@@ -50,7 +65,15 @@ async function listTree(rootPid) {
 }
 
 function isAlive(pid) {
-  try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; }
+  try { process.kill(pid, 0); } catch (e) { return e.code === "EPERM"; }
+  // Linux: 종료됐지만 부모가 아직 거두지 않은 좀비(Z)도 kill(pid, 0)은 성공한다 - 실행 중이 아니므로 종료로 본다.
+  if (process.platform === "linux") {
+    try {
+      const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
+      if (stat.slice(stat.lastIndexOf(")") + 2, stat.lastIndexOf(")") + 3) === "Z") return false;
+    } catch { return false; }
+  }
+  return true;
 }
 
 async function killPids(pids) {

@@ -1866,8 +1866,9 @@ function runSmokeTestOnce(config, runner, logDirSetting, argsOverride) {
       settled = true;
       // 대상 서버가 완전히 멈춰있으면 aiperf 워커(멀티프로세싱 자식)가 요청에 블록된 채
       // 남을 수 있다 - proc.kill()만으로는 자식까지 안 죽을 수 있어 taskkill /T로 트리 전체를 정리.
-      if (process.platform === "win32" && proc.pid) {
-        execFile("taskkill", ["/PID", String(proc.pid), "/T", "/F"], () => {});
+      // Linux도 같다 - 프로세스 트리 전체(process-tree.js)를 종료한다.
+      if (proc.pid) {
+        processTree.killTreeAndVerify(proc.pid, 10000).catch(() => { try { proc.kill("SIGKILL"); } catch {} });
       } else {
         try { proc.kill(); } catch {}
       }
