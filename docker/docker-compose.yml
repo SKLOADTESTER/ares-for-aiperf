@@ -34,7 +34,7 @@ services:
     build:
       context: ..
       dockerfile: docker/aiperf.Dockerfile
-    image: ares-aiperf:0.14.0
+    image: ares-aiperf:0.15.0
     container_name: aiperf
     working_dir: /workspace
     volumes:

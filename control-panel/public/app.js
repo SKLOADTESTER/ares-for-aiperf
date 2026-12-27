@@ -8503,7 +8503,7 @@
   // 표 렌더링을 손 안 대고 그대로 재사용할 수 있다.
   // 선택한 시간 구간의 레코드만으로 "요약"/"메트릭 표"를 다시 만든다 - /api/results가 주는 것과 같은
   // 모양({summary,metrics})이라 종합분석/막대그래프/표 렌더링을 그대로 재사용한다.
-  // 지표 정의는 aiperf 0.14.0과 같다(result-merger.js 상단 설명과 동일):
+  // 지표 정의는 aiperf 0.14.0·0.15.0과 같다(result-merger.js 상단 설명과 동일):
   //   Output Token Throughput = Σ output_sequence_length / 관측 시간, Total = (Σ ISL + Σ OSL) / 관측 시간
   //   관측 시간 = 구간을 지정했으면 구간 길이(aiperf observation_duration의 window_end - window_start),
   //              단 실제 기록 범위 밖은 잘라낸다. 전체 범위면 첫 요청 시작 ~ 마지막 응답.

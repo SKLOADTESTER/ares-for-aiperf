@@ -6,7 +6,7 @@
 
 LLM 벤치마크에 익숙하지 않은 엔지니어도 설정 → 실행 → 결과 분석까지 할 수 있게 만드는 것이 목표입니다.
 
-**현재 버전**: v1.3.0 ([변경 기록](CHANGELOG.md)) · **지원 aiperf**: **0.14.0** (MLflow 3.18.0, Python 3.11). 옵션 화면은 aiperf 0.14.0의 `aiperf profile --help`로 만든 스키마(옵션 281개)를 씁니다.
+**현재 버전**: v1.4.0 ([변경 기록](CHANGELOG.md)) · **지원 aiperf**: **0.15.0** (MLflow 3.18.0, Python 3.11). 옵션 화면은 aiperf 0.15.0의 `aiperf profile --help`로 만든 스키마(옵션 283개)를 씁니다.
 
 ## 주요 기능
 
@@ -132,7 +132,7 @@ aiperf가 설치된 Python이 필요합니다. 경로는 제어판의 **실행 �
 
 | 구성 요소 | 출처 | 라이선스 | 이 저장소에서의 형태 |
 |---|---|---|---|
-| aiperf | https://github.com/ai-dynamo/aiperf | Apache-2.0 | 포함하지 않음. 빌드 시 PyPI에서 0.14.0 설치 (`control-panel/data/requirements-lock.txt`) |
+| aiperf | https://github.com/ai-dynamo/aiperf | Apache-2.0 | 포함하지 않음. 빌드 시 PyPI에서 0.15.0 설치 (`control-panel/data/requirements-lock.txt`) |
 | MLflow | https://github.com/mlflow/mlflow | Apache-2.0 | 포함하지 않음. 빌드 시 PyPI에서 설치 |
 | xterm.js | https://github.com/xtermjs/xterm.js | MIT | `control-panel/public/vendor/xterm/`에 포함 (라이선스 전문: 같은 폴더의 `LICENSE`) |
 | node-pty prebuilt | https://github.com/homebridge/node-pty-prebuilt-multiarch | MIT | 포함하지 않음. `npm install`로 설치 |

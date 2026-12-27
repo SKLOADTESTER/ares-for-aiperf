@@ -1,7 +1,7 @@
 // result-merger.js — 요청별 원시 기록(profile_export.jsonl)에서 요약 지표를 다시 계산한다.
 // 쓰는 곳: 분산 실행 취합(여러 노드 기록을 하나로 풀), 중단된 실행의 CSV 합성, 시계열 조회.
 //
-// 지표 정의는 NVIDIA AIPerf 0.14.0 원본과 맞춘다(aiperf/metrics/types/*.py):
+// 지표 정의는 NVIDIA AIPerf 0.15.0 원본과 맞춘다(0.14.0과 같음)(aiperf/metrics/types/*.py):
 //   Benchmark Duration      = 가장 늦은 응답 시각 - 가장 이른 요청 시각 (benchmark_duration_metric.py)
 //   Request Throughput      = 완료 요청 수 / 관측 시간
 //   Output Token Throughput = Σ output_sequence_length(출력+추론 토큰) / 관측 시간

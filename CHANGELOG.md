@@ -2,6 +2,27 @@
 
 이 프로젝트는 [유의적 버전(SemVer)](https://semver.org/lang/ko/)을 따릅니다. 버전은 제어판과 오프라인 번들의 버전이며, 함께 들어가는 aiperf의 버전과는 별개입니다. 각 릴리스에 포함된 aiperf 버전은 아래에 적습니다.
 
+## [1.4.0] - 2026-12-28
+
+포함 구성 요소: aiperf 0.15.0, MLflow 3.18.0, Python 3.11.9, Node.js 20.18.1
+
+### 추가
+- aiperf 0.15.0 지원. 옵션 화면이 283개 옵션(2개 증가, 삭제 없음)을 다루고, 새 옵션과 선택지에 한국어 설명이 붙습니다.
+  - `--continuation-dispatch rate_slot|direct`: 요청률(`--request-rate`) 모드에서 멀티턴 대화의 다음 턴을 요청률 슬롯에 맞춰 보낼지, 생각 시간이 지나면 바로 보낼지 정합니다.
+  - `--agentic-replay-lifecycle steady-state|finite`: 에이전트 트레이스 재생을 반복할지, 루트 대화를 한 번씩만 재생하고 끝낼지 정합니다.
+- 옵션 점검에 0.15.0의 새 제약을 넣었습니다. aiperf가 시작을 거부하는 조합을 실행 전에 알려 줍니다.
+  - `--continuation-dispatch`를 동시성·`--user-centric-rate`·`--fixed-schedule` 모드에서 쓴 경우
+  - `--agentic-replay-lifecycle finite`를 요청률 모드, 건수·시간·대화 수·워밍업·램프·`--burst-phase-starts`·`--system-idle-gap-cap-seconds` 등과 함께 쓴 경우
+- 턴 간 지연 평균을 0으로, 표준편차를 0보다 크게 두면 경고합니다. aiperf 0.15부터는 이때도 지연이 생깁니다(0.14까지는 지연 없음).
+
+### 변경
+- `requirements-lock.txt`의 aiperf를 0.15.0으로 올렸습니다. aiperf 0.15.0의 의존성 조건이 0.14.0과 같아 나머지 고정 버전은 그대로입니다.
+- 도커 실행용 이미지가 aiperf 0.15.0을 설치합니다(`ares-aiperf:0.15.0`).
+
+### 참고 (aiperf 0.15.0 변경 중 제어판에 영향이 없는 것)
+- 결과 지표 계산과 CSV/JSON 내보내기 형식은 바뀌지 않았습니다. 요청별 기록에 선택 필드(`response_body_eof_ns` 등)만 추가돼, 분산 실행 결과 합치기와 결과 화면은 그대로 동작합니다.
+- aiperf 내부 서비스는 여전히 aiperf 프로세스의 직접 자식이라, 중단 시 프로세스 트리 종료 방식이 그대로 적용됩니다. 0.15.0은 부모가 비정상 종료돼도 MLflow·W&B 내보내기 자식이 제한 시간 뒤 스스로 끝나도록 바뀌었습니다.
+
 ## [1.3.0] - 2026-12-21
 
 포함 구성 요소: aiperf 0.14.0, MLflow 3.18.0, Python 3.11.9, Node.js 20.18.1

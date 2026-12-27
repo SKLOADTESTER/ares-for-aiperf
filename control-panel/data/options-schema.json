@@ -1373,6 +1373,21 @@
       },
       {
         "flags": [
+          "--continuation-dispatch"
+        ],
+        "primary": "--continuation-dispatch",
+        "type": "select",
+        "choices": [
+          "rate_slot",
+          "direct"
+        ],
+        "default": "rate_slot",
+        "help": "Schedule profiling root continuation turns at the next rate slot (rate_slot, default), or after think time without consuming a session arrival slot (direct). Requires constant, poisson, or gamma request-rate scheduling; concurrency and request limits still apply. DAG children use their independent dispatch path.",
+        "example": "--continuation-dispatch rate_slot",
+        "exampleSource": "generated"
+      },
+      {
+        "flags": [
           "--arrival-pattern",
           "--request-rate-mode"
         ],
@@ -1521,6 +1536,21 @@
         "default": null,
         "help": "Hard ceiling (seconds) for observed runtime idle time within each AgentX trajectory tree. The idle clock covers initial future work and restarts when the final in-flight request across the root and all descendant streams completes. If no request from that tree reaches the wire before the cap, AIPerf uniformly advances only that tree's pending replay timers. Dataset timestamps are unchanged, and request order, spawn/join dependencies, and replay barriers remain authoritative. Defaults to None (no per-trace runtime idle cap).",
         "example": "--trace-idle-gap-cap-seconds <value>",
+        "exampleSource": "generated"
+      },
+      {
+        "flags": [
+          "--agentic-replay-lifecycle"
+        ],
+        "primary": "--agentic-replay-lifecycle",
+        "type": "select",
+        "choices": [
+          "steady-state",
+          "finite"
+        ],
+        "default": "steady-state",
+        "help": "Agentic replay admission: recycle traces or replay each root once.",
+        "example": "--agentic-replay-lifecycle steady-state",
         "exampleSource": "generated"
       },
       {
@@ -1863,7 +1893,7 @@
         "type": "number",
         "choices": null,
         "default": "0.0",
-        "help": "Mean delay in milliseconds between consecutive turns within a multi-turn conversation. Simulates user think time between receiving a response and sending the next message. Delays follow normal distribution around this mean (±--conversation-turn-delay-stddev). Only applies to multi-turn conversations (--conversation-turn-mean > 1). Set to 0 for back-to-back turns.",
+        "help": "Mean parameter in milliseconds for the normal distribution of delays between consecutive turns. Simulates user think time between receiving a response and sending the next message. Negative draws are resampled. Only applies to multi-turn conversations (--conversation-turn-mean > 1). Set both this value and --conversation-turn-delay-stddev to 0 for back-to-back turns. With positive stddev, a mean of 0 still produces positive delays.",
         "example": "--conversation-turn-delay-mean 0.0",
         "exampleSource": "generated"
       },

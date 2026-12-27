@@ -823,6 +823,81 @@
       });
     }
 
+    // aiperf 0.15: --continuation-dispatch는 값과 상관없이(기본값 rate_slot을 직접 적어도) 지정하는 순간
+    // 요청률 단계(constant/poisson/gamma)를 요구한다. --config(YAML)를 쓰면 단계 종류는 YAML이 정한다.
+    if (has("continuation-dispatch") && !eff.usesConfigFile && !["constant", "poisson", "gamma"].includes(phaseType)) {
+      add({
+        id: "continuation-dispatch-requires-rate",
+        level: "error",
+        title: "--continuation-dispatch 는 --request-rate 와 함께 써야 합니다",
+        detail: "멀티턴 대화의 다음 턴을 언제 보낼지 정하는 옵션이라 요청률 모드(--request-rate, 도착 패턴 constant·poisson·gamma)에서만 쓸 수 있습니다. 지금은 " +
+          ({ concurrency: "동시성 모드", user_centric: "--user-centric-rate 모드", fixed_schedule: "--fixed-schedule 모드" }[phaseType] || phaseType) +
+          "라 aiperf가 시작을 거부합니다.",
+        fix: "--request-rate 를 지정하거나 --continuation-dispatch 를 빼세요.",
+        keys: ["continuation-dispatch", "request-rate"],
+        src: "_converter_profiling.py _apply_continuation_dispatch",
+      });
+    }
+
+    // aiperf 0.15: --agentic-replay-lifecycle finite = 트레이스의 루트 대화를 한 번씩만 재생하고 끝낸다.
+    // 끝나는 시점을 트레이스가 정하므로 건수/시간/세션 수 같은 종료 조건과 워밍업·램프를 함께 쓸 수 없다.
+    if (has("agentic-replay-lifecycle") && sameChoice(val("agentic-replay-lifecycle"), "finite") && !eff.usesConfigFile) {
+      if (phaseType !== "concurrency") {
+        add({
+          id: "finite-replay-requires-concurrency",
+          level: "error",
+          title: "--agentic-replay-lifecycle finite 는 동시성 모드에서만 됩니다",
+          detail: "트레이스를 한 번만 재생하는 방식은 --concurrency 로 동시에 진행할 대화 수만 정하고, 요청률·스케줄로 속도를 조절하지 않습니다.",
+          fix: "--request-rate / --user-centric-rate / --fixed-schedule 을 빼고 --concurrency 를 쓰거나, finite 를 빼세요.",
+          keys: ["agentic-replay-lifecycle"].concat(present(["request-rate", "request-rate-series", "user-centric-rate", "fixed-schedule"])),
+          src: "phases.py _validate_finite_replay",
+        });
+      }
+      const finiteConflicts = present([
+        "request-count", "benchmark-duration", "conversation-num",
+        "concurrency-ramp-duration", "prefill-concurrency-ramp-duration",
+        "agentic-cache-warmup-duration", "agentic-warmup-grace-period", "system-idle-gap-cap-seconds",
+      ]).concat(isTrue("burst-phase-starts") ? ["burst-phase-starts"] : []);
+      if (finiteConflicts.length) {
+        add({
+          id: "finite-replay-conflicts",
+          level: "error",
+          title: "--agentic-replay-lifecycle finite 와 같이 쓸 수 없는 옵션이 있습니다",
+          detail: `${flags(finiteConflicts)} 은(는) 실행 길이를 정하거나 트레이스를 바꿉니다. finite 는 트레이스의 대화를 한 번씩 다 재생하면 끝나므로 aiperf가 시작을 거부합니다.`,
+          fix: `${flags(finiteConflicts)} 을(를) 빼세요. 마법사에서 "시간"·"건수"를 정했다면 그 값도 지워야 합니다.`,
+          keys: ["agentic-replay-lifecycle"].concat(finiteConflicts),
+          src: "phases.py _validate_finite_replay",
+        });
+      }
+      const warmupKeys = present(WARMUP_TRIGGER_KEYS);
+      if (warmupKeys.length) {
+        add({
+          id: "finite-replay-no-warmup",
+          level: "error",
+          title: "--agentic-replay-lifecycle finite 는 워밍업과 같이 못 씁니다",
+          detail: `${flags(warmupKeys)} 이(가) 워밍업 단계를 만들지만, finite 재생은 워밍업 단계를 지원하지 않습니다.`,
+          fix: "워밍업 옵션을 빼세요.",
+          keys: ["agentic-replay-lifecycle"].concat(warmupKeys),
+          src: "phases.py _validate_finite_replay",
+        });
+      }
+    }
+
+    // aiperf 0.15: 턴 간 지연 평균 0 + 표준편차 > 0 이면 이제 양수 지연이 생긴다(음수 샘플을 다시 뽑는 반정규분포).
+    // 0.14까지는 평균이 0이면 표준편차와 상관없이 지연이 없었다.
+    if (has("conversation-turn-delay-mean") && num("conversation-turn-delay-mean") === 0 &&
+        has("conversation-turn-delay-stddev") && num("conversation-turn-delay-stddev") > 0) {
+      add({
+        id: "turn-delay-zero-mean-positive-stddev",
+        level: "warn",
+        title: "턴 간 지연 평균이 0이어도 지연이 생깁니다",
+        detail: "aiperf 0.15부터 평균 0 + 표준편차 " + num("conversation-turn-delay-stddev") + "ms 이면 0보다 큰 지연이 무작위로 생깁니다(0.14까지는 지연 없음).",
+        fix: "턴 사이 지연을 없애려면 --conversation-turn-delay-stddev 도 0으로 두거나 빼세요.",
+        keys: ["conversation-turn-delay-mean", "conversation-turn-delay-stddev"],
+        src: "distributions.py NormalDistribution",
+      });
+    }
+
     if (phaseType === "user_centric") {
       const turnMean = has("conversation-turn-mean") ? num("conversation-turn-mean") : 1;
       if (turnMean < 2) {

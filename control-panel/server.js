@@ -1672,7 +1672,7 @@ function validateCommand(config, runner) {
       const trimmed = output.split(VALIDATE_OK_MARKER).join("").trim().slice(-4000);
       if (/__AIPERF_CP_VALIDATE_UNSUPPORTED__/.test(trimmed)) {
         return finish({ valid: false, earlyExit: true, exitCode: code,
-          message: "설치된 aiperf가 이 제어판의 검증 방식(aiperf 0.14의 cli_runner)을 지원하지 않습니다. 번들 aiperf 버전을 확인하세요.\n" + trimmed });
+          message: "설치된 aiperf가 이 제어판의 검증 방식(aiperf 0.14 이상의 cli_runner)을 지원하지 않습니다. 번들 aiperf 버전을 확인하세요.\n" + trimmed });
       }
       finish({
         valid: false,
